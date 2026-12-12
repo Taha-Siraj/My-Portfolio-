@@ -159,19 +159,4 @@ body {
   --g-muted: #9a9a94;
   --g-line: rgba(242, 242, 238, 0.16);
 }
-.gs-reveal {
-  opacity: 0;
-  transform: translateY(30px);
-  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.gs-reveal.gs-in {
-  opacity: 1;
-  transform: translateY(0);
-}
-@media (prefers-reduced-motion: reduce) {
-  .gs-reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-}
+/* .gs-reveal initial states are set by GSAP at runtime */

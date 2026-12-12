@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
 import {
   profile,
   projects,
@@ -57,15 +58,19 @@ function SectionHead({ index, label, title }) {
         </p>
         <p className={`${caps} hidden text-[var(--g-muted)] md:block`}>TAHA SIRAJ · PORTFOLIO</p>
       </div>
-      <h2
-        className="mt-8 font-light leading-[1.02] tracking-[-0.02em] md:mt-12"
-        style={{ fontSize: 'clamp(40px, 6vw, 92px)' }}
-      >
-        {title}
-      </h2>
+      <div className="mt-8 overflow-hidden md:mt-12">
+        <h2
+          className="gs-title font-light leading-[1.04] tracking-[-0.02em]"
+          style={{ fontSize: 'clamp(34px, 8.5vw, 92px)' }}
+        >
+          {title}
+        </h2>
+      </div>
     </div>
   );
 }
+
+const LEGIT_PROJECTS = projects.filter((p) => p.image);
 
 function ProjectRow({ p, i, measure }) {
   const initials = p.title
@@ -87,8 +92,8 @@ function ProjectRow({ p, i, measure }) {
       <p className={`${caps} pt-2 text-[var(--g-muted)]`}>{String(i + 1).padStart(2, '0')}</p>
       <div className="min-w-0">
         <h3
-          className="font-light leading-[1.05] tracking-[-0.015em] transition-transform duration-500 group-hover:translate-x-2"
-          style={{ fontSize: 'clamp(26px, 4.2vw, 58px)' }}
+          className="break-words font-light leading-[1.08] tracking-[-0.015em] transition-transform duration-500 group-hover:translate-x-2"
+          style={{ fontSize: 'clamp(24px, 6.5vw, 58px)' }}
         >
           {p.title}
           <span className="ml-3 inline-block align-top text-[0.45em] text-[var(--g-muted)]">↗</span>
@@ -120,6 +125,117 @@ function ProjectRow({ p, i, measure }) {
         )}
       </div>
     </article>
+  );
+}
+
+/* THREE.js glass dust: soft particles suspended behind the pane.
+   Parallax follows the hand; pressing swells the dust. Lazy-loaded. */
+function GlassDust({ simRef, theme }) {
+  const canvasRef = useRef(null);
+  const matRef = useRef(null);
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
+  useEffect(() => {
+    if (matRef.current)
+      matRef.current.color.set(theme === 'light' ? 0x8a8a84 : 0xcfcfc8);
+  }, [theme]);
+
+  useEffect(() => {
+    let raf;
+    let renderer;
+    let onResize;
+    let disposed = false;
+    (async () => {
+      let THREE;
+      try {
+        THREE = await import('three');
+      } catch {
+        return;
+      }
+      if (disposed || !canvasRef.current) return;
+      const canvas = canvasRef.current;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
+      renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
+      camera.position.z = 14;
+      const N = window.innerWidth < 768 ? 380 : 850;
+      const pos = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 36;
+        pos[i * 3 + 1] = (Math.random() - 0.5) * 21;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 10;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.4, 'rgba(255,255,255,0.5)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      const mat = new THREE.PointsMaterial({
+        size: 0.16,
+        map: new THREE.CanvasTexture(c),
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false,
+        color: themeRef.current === 'light' ? 0x8a8a84 : 0xcfcfc8,
+      });
+      matRef.current = mat;
+      const points = new THREE.Points(geo, mat);
+      scene.add(points);
+      onResize = () => {
+        const w = canvas.clientWidth || 1;
+        const h = canvas.clientHeight || 1;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      };
+      onResize();
+      window.addEventListener('resize', onResize);
+      let px = 0;
+      let py = 0;
+      const loop = (t) => {
+        if (disposed) return;
+        const sim = simRef.current;
+        const w = canvas.clientWidth || 1;
+        const h = canvas.clientHeight || 1;
+        const nx = (sim.hx / w - 0.5) * 2;
+        const ny = (sim.hy / h - 0.5) * 2;
+        px += (nx - px) * 0.04;
+        py += (ny - py) * 0.04;
+        points.rotation.y = px * 0.22 + t * 0.000012;
+        points.rotation.x = py * 0.14;
+        points.position.x = -px * 0.7;
+        points.position.y = py * 0.5 + ((sim.y % 900) / 900) * 1.1;
+        mat.size = 0.16 + sim.press * 0.13;
+        mat.opacity = 0.5 + sim.press * 0.3;
+        renderer.render(scene, camera);
+        if (!reduced) raf = requestAnimationFrame(loop);
+      };
+      raf = requestAnimationFrame(loop);
+    })();
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      if (onResize) window.removeEventListener('resize', onResize);
+      if (renderer) renderer.dispose();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-[3] h-full w-full"
+    />
   );
 }
 
@@ -160,23 +276,27 @@ export default function GlassSite() {
 
   const scrollToId = (id) => {
     const s = sim.current;
-    if (id === 'top') {
-      s.tween = { from: s.y, to: 0, start: performance.now(), dur: 1100 };
-      s.vy = 0;
-      return;
+    let target = 0;
+    if (id !== 'top') {
+      const el = sectionRefs.current[id];
+      const content = contentRef.current;
+      if (!el || !content) return;
+      let top = 0;
+      let node = el;
+      while (node && node !== content) {
+        top += node.offsetTop;
+        node = node.offsetParent;
+      }
+      target = Math.max(s.minY, Math.min(0, -(top - 76)));
     }
-    const el = sectionRefs.current[id];
-    const content = contentRef.current;
-    if (!el || !content) return;
-    let top = 0;
-    let node = el;
-    while (node && node !== content) {
-      top += node.offsetTop;
-      node = node.offsetParent;
-    }
-    const target = Math.max(s.minY, Math.min(0, -(top - 76)));
-    s.tween = { from: s.y, to: target, start: performance.now(), dur: 1100 };
     s.vy = 0;
+    s.tween = gsap.to(s, {
+      y: target,
+      duration: 1.15,
+      ease: 'power4.out',
+      overwrite: 'auto',
+      onComplete: () => { s.tween = null; },
+    });
   };
 
   /* preloader */
@@ -209,11 +329,38 @@ export default function GlassSite() {
     s.hx = s.tx = scene.clientWidth * 0.62;
     s.hy = s.ty = scene.clientHeight * 0.44;
 
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('gs-in')),
-      { threshold: 0.08 }
-    );
-    content.querySelectorAll('.gs-reveal').forEach((el) => io.observe(el));
+    let io = null;
+    let ioTimer = null;
+    if (!reduced) {
+      const revealEls = content.querySelectorAll('.gs-reveal');
+      gsap.set(revealEls, { opacity: 0, y: 34 });
+      gsap.set(content.querySelectorAll('.gs-title'), { yPercent: 115 });
+      io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((e) => {
+            if (!e.isIntersecting) return;
+            io.unobserve(e.target);
+            const delay = parseFloat(e.target.style.transitionDelay || 0) / 1000;
+            gsap.to(e.target, {
+              opacity: 1, y: 0, duration: 1, delay, ease: 'power3.out', overwrite: 'auto',
+            });
+            const title = e.target.querySelector('.gs-title');
+            if (title)
+              gsap.to(title, { yPercent: 0, duration: 1.15, delay: delay + 0.08, ease: 'power4.out' });
+            e.target.querySelectorAll('[data-count]').forEach((el) => {
+              const end = parseFloat(el.dataset.count);
+              const obj = { v: 0 };
+              gsap.to(obj, {
+                v: end, duration: 1.4, delay, ease: 'power2.out',
+                onUpdate: () => { el.textContent = Math.round(obj.v); },
+              });
+            });
+          });
+        },
+        { threshold: 0.08 }
+      );
+      ioTimer = setTimeout(() => revealEls.forEach((el) => io.observe(el)), 900);
+    }
 
     let raf;
     let t0 = performance.now();
@@ -236,12 +383,8 @@ export default function GlassSite() {
       s.press += (s.pressTarget - s.press) * Math.min(1, (reduced ? 1 : 0.2) * frame);
       const p = s.press;
 
-      if (s.tween) {
-        const tw = s.tween;
-        const k = Math.min(1, (now - tw.start) / tw.dur);
-        const e = 1 - Math.pow(1 - k, 4);
-        s.y = tw.from + (tw.to - tw.from) * e;
-        if (k >= 1) s.tween = null;
+      if (s.tween && s.tween.isActive()) {
+        /* gsap owns s.y during nav tweens */
       } else if (!s.dragging) {
         s.y += s.vy * frame;
         s.vy *= Math.pow(0.94, frame);
@@ -269,10 +412,10 @@ export default function GlassSite() {
 
     const onKey = (e) => {
       if (e.target.matches('input, textarea')) return;
-      if (e.key === 'ArrowDown') { s.tween = null; s.vy -= 16; }
-      if (e.key === 'ArrowUp') { s.tween = null; s.vy += 16; }
-      if (e.key === 'PageDown') { s.tween = null; s.vy -= 46; }
-      if (e.key === 'PageUp') { s.tween = null; s.vy += 46; }
+      if (e.key === 'ArrowDown') { if (s.tween) { s.tween.kill(); s.tween = null; } s.vy -= 16; }
+      if (e.key === 'ArrowUp') { if (s.tween) { s.tween.kill(); s.tween = null; } s.vy += 16; }
+      if (e.key === 'PageDown') { if (s.tween) { s.tween.kill(); s.tween = null; } s.vy -= 46; }
+      if (e.key === 'PageUp') { if (s.tween) { s.tween.kill(); s.tween = null; } s.vy += 46; }
     };
     window.addEventListener('keydown', onKey);
 
@@ -280,7 +423,8 @@ export default function GlassSite() {
       cancelAnimationFrame(raf);
       clearTimeout(t1);
       clearTimeout(t2);
-      io.disconnect();
+      if (io) io.disconnect();
+      if (ioTimer) clearTimeout(ioTimer);
       window.removeEventListener('resize', measure);
       window.removeEventListener('keydown', onKey);
     };
@@ -314,7 +458,7 @@ export default function GlassSite() {
     s.seenPointer = true;
     s.dragging = true;
     s.pressTarget = 1;
-    s.tween = null;
+    if (s.tween) { s.tween.kill(); s.tween = null; }
     s.startX = e.clientX;
     s.startY = e.clientY;
     s.startContentY = s.y;
@@ -343,7 +487,7 @@ export default function GlassSite() {
 
   const onWheel = (e) => {
     const s = sim.current;
-    s.tween = null;
+    if (s.tween) { s.tween.kill(); s.tween = null; }
     s.vy = Math.max(-46, Math.min(46, s.vy - e.deltaY * 0.09));
   };
 
@@ -372,7 +516,7 @@ export default function GlassSite() {
     >
       {/* preloader */}
       <div
-        className="fixed inset-0 z-[100] flex flex-col justify-between bg-[var(--g-bg)] p-6 transition-transform duration-700 ease-[cubic-bezier(0.76,0,0.24,1)] md:p-12"
+        className="fixed inset-0 z-[100] flex flex-col justify-between bg-[var(--g-bg)] p-5 transition-transform duration-700 ease-[cubic-bezier(0.76,0,0.24,1)] md:p-12"
         style={{ transform: loading ? 'translateY(0)' : 'translateY(-100%)', pointerEvents: loading ? 'auto' : 'none' }}
       >
         <p className={`${caps} text-[var(--g-muted)]`}>T A H A&nbsp;&nbsp;S I R A J</p>
@@ -411,16 +555,18 @@ export default function GlassSite() {
           }}
         />
 
+        <GlassDust simRef={sim} theme={theme} />
+
         {/* draggable page */}
-        <div ref={contentRef} className="absolute inset-x-0 top-0 will-change-transform">
+        <div ref={contentRef} className="absolute inset-x-0 top-0 z-[2] will-change-transform">
           {/* HERO */}
-          <section className="flex min-h-[100dvh] flex-col px-6 pb-24 pt-28 md:px-12 md:pt-36 lg:px-16">
+          <section className="flex min-h-[100dvh] flex-col px-5 pb-28 pt-28 md:px-12 md:pt-36 lg:px-16">
             <p className={`${caps} gs-reveal text-[var(--g-muted)]`}>
               CREATIVE DEVELOPER · KARACHI, PAKISTAN
             </p>
             <h1
               className="gs-reveal mt-8 max-w-[1150px] font-light leading-[1.04] tracking-[-0.02em] md:mt-12"
-              style={{ fontSize: 'clamp(44px, 6.6vw, 110px)', transitionDelay: '80ms' }}
+              style={{ fontSize: 'clamp(38px, 9.5vw, 110px)', transitionDelay: '80ms' }}
             >
               I make websites you can touch through the glass.
             </h1>
@@ -428,29 +574,29 @@ export default function GlassSite() {
               <p className="gs-reveal max-w-sm text-[15px] leading-relaxed text-[var(--g-muted)]" style={{ transitionDelay: '160ms' }}>
                 {profile.tagline}
               </p>
-              <div className="gs-reveal flex gap-3" style={{ transitionDelay: '220ms' }}>
-                <span data-scroll="work" className={`${btnSolid} cursor-pointer`}>EXPLORE WORK</span>
-                <span data-scroll="services" className={`${btnGhost} cursor-pointer`}>HOW I WORK</span>
+              <div className="gs-reveal flex w-full flex-wrap gap-3 sm:w-auto" style={{ transitionDelay: '220ms' }}>
+                <span data-scroll="work" className={`${btnSolid} flex-1 cursor-pointer text-center sm:flex-none`}>EXPLORE WORK</span>
+                <span data-scroll="services" className={`${btnGhost} flex-1 cursor-pointer text-center sm:flex-none`}>HOW I WORK</span>
               </div>
             </div>
           </section>
 
           {/* WORK */}
-          <section ref={(el) => (sectionRefs.current.work = el)} className="px-6 pb-28 pt-10 md:px-12 lg:px-16">
+          <section ref={(el) => (sectionRefs.current.work = el)} className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
             <SectionHead index="01" label="SELECTED WORK" title="Work, pressed flat." />
             <div className="mt-10 md:mt-16">
-              {projects.map((p, i) => (
+              {LEGIT_PROJECTS.map((p, i) => (
                 <ProjectRow key={p.title} p={p} i={i} measure={measure} />
               ))}
               <div className={hairline} />
             </div>
             <p className={`${caps} mt-8 text-[var(--g-muted)]`}>
-              PRESS A PROJECT TO OPEN IT LIVE · 12 OF 25+ BUILT
+              PRESS A PROJECT TO OPEN IT LIVE · {LEGIT_PROJECTS.length} SELECTED
             </p>
           </section>
 
           {/* ABOUT */}
-          <section ref={(el) => (sectionRefs.current.about = el)} className="px-6 pb-28 pt-10 md:px-12 lg:px-16">
+          <section ref={(el) => (sectionRefs.current.about = el)} className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
             <SectionHead index="02" label="ABOUT" title="Behind the glass." />
             <div className="mt-10 grid gap-12 md:mt-16 lg:grid-cols-[380px_1fr] lg:gap-20">
               <figure className="gs-reveal">
@@ -477,8 +623,8 @@ export default function GlassSite() {
                 <div className="gs-reveal mt-12 grid grid-cols-2 gap-y-10 border-t border-[var(--g-line)] pt-10 md:grid-cols-4">
                   {profile.stats.map((s) => (
                     <div key={s.label}>
-                      <p className="text-5xl font-light md:text-6xl">
-                        {s.value}
+                      <p className="text-4xl font-light sm:text-5xl md:text-6xl">
+                        <span data-count={s.value}>{s.value}</span>
                         <span className="text-[var(--g-muted)]">{s.suffix}</span>
                       </p>
                       <p className={`${caps} mt-2 text-[var(--g-muted)]`}>{s.label.toUpperCase()}</p>
@@ -498,7 +644,7 @@ export default function GlassSite() {
           </section>
 
           {/* SERVICES */}
-          <section ref={(el) => (sectionRefs.current.services = el)} className="px-6 pb-28 pt-10 md:px-12 lg:px-16">
+          <section ref={(el) => (sectionRefs.current.services = el)} className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
             <SectionHead index="03" label="SERVICES" title="What I do." />
             <div className="mt-10 md:mt-16">
               {services.map((s, i) => (
@@ -508,7 +654,7 @@ export default function GlassSite() {
                   style={{ transitionDelay: `${(i % 3) * 70}ms` }}
                 >
                   <p className={`${caps} text-[var(--g-muted)]`}>{String(i + 1).padStart(2, '0')}</p>
-                  <h3 className="text-3xl font-light tracking-[-0.01em] md:text-4xl">{s.title}</h3>
+                  <h3 className="min-w-0 break-words text-2xl font-light tracking-[-0.01em] md:text-4xl">{s.title}</h3>
                   <p className="max-w-md text-[15px] leading-relaxed text-[var(--g-muted)]">{s.desc}</p>
                   <p className={`${caps} text-[var(--g-muted)]`}>{s.tags.join(' · ')}</p>
                 </div>
@@ -518,7 +664,7 @@ export default function GlassSite() {
           </section>
 
           {/* JOURNEY */}
-          <section className="px-6 pb-28 pt-10 md:px-12 lg:px-16">
+          <section className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
             <SectionHead index="04" label="JOURNEY" title="Experience + education." />
             <div className="mt-10 md:mt-16">
               {[
@@ -533,7 +679,7 @@ export default function GlassSite() {
                   <p className={`${caps} text-[var(--g-muted)]`}>{e.kind}</p>
                   <p className={`${caps} text-[var(--g-muted)]`}>{e.period.toUpperCase()}</p>
                   <div>
-                    <h3 className="text-2xl font-light leading-tight md:text-[28px]">{e.title}</h3>
+                    <h3 className="break-words text-xl font-light leading-tight md:text-[28px]">{e.title}</h3>
                     <p className="mt-1 text-sm text-[var(--g-muted)]">{e.org}</p>
                   </div>
                   <p className="max-w-md text-[15px] leading-relaxed text-[var(--g-muted)]">{e.desc}</p>
@@ -544,7 +690,7 @@ export default function GlassSite() {
           </section>
 
           {/* SKILLS */}
-          <section className="px-6 pb-28 pt-10 md:px-12 lg:px-16">
+          <section className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
             <SectionHead index="05" label="TOOLS" title="Loaded and ready." />
             <div className="mt-10 grid gap-x-16 md:mt-16 md:grid-cols-2">
               {skills.map((s, i) => (
@@ -553,7 +699,7 @@ export default function GlassSite() {
                   className="gs-reveal flex items-baseline justify-between border-t border-[var(--g-line)] py-4"
                   style={{ transitionDelay: `${(i % 4) * 50}ms` }}
                 >
-                  <span className="text-xl font-light md:text-2xl">{s.name}</span>
+                  <span className="min-w-0 break-words text-lg font-light md:text-2xl">{s.name}</span>
                   <span className={`${caps} text-[var(--g-muted)]`}>{s.level}%</span>
                 </div>
               ))}
@@ -561,7 +707,7 @@ export default function GlassSite() {
           </section>
 
           {/* LAB */}
-          <section className="px-6 pb-28 pt-10 md:px-12 lg:px-16">
+          <section className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
             <SectionHead index="06" label="LAB" title="Experiments." />
             <div className="mt-10 md:mt-16">
               {EXPERIMENTS.map(([title, tags, state], i) => (
@@ -571,7 +717,7 @@ export default function GlassSite() {
                   style={{ transitionDelay: `${(i % 3) * 60}ms` }}
                 >
                   <p className={`${caps} text-[var(--g-muted)]`}>{String(i + 1).padStart(2, '0')}</p>
-                  <h3 className="text-2xl font-light md:text-3xl">{title}</h3>
+                  <h3 className="min-w-0 break-words text-xl font-light md:text-3xl">{title}</h3>
                   <p className={`${caps} hidden text-[var(--g-muted)] md:block`}>{tags}</p>
                   <p className={`${caps} ${state === 'YOU ARE HERE' ? '' : 'text-[var(--g-muted)]'}`}>{state}</p>
                 </div>
@@ -581,7 +727,7 @@ export default function GlassSite() {
           </section>
 
           {/* CONTACT */}
-          <section ref={(el) => (sectionRefs.current.contact = el)} className="px-6 pb-16 pt-10 md:px-12 lg:px-16">
+          <section ref={(el) => (sectionRefs.current.contact = el)} className="px-5 pb-16 pt-10 md:px-12 lg:px-16">
             <SectionHead index="07" label="CONTACT" title="Say hello." />
             <div className="mt-10 grid gap-14 md:mt-16 lg:grid-cols-2 lg:gap-24">
               <form
@@ -631,10 +777,10 @@ export default function GlassSite() {
                     <div
                       key={c.label}
                       {...(c.href ? { 'data-href': c.href } : {})}
-                      className={`flex items-baseline justify-between border-t border-[var(--g-line)] py-5 ${c.href ? 'cursor-pointer' : ''}`}
+                      className={`flex flex-col gap-1 border-t border-[var(--g-line)] py-5 sm:flex-row sm:items-baseline sm:justify-between ${c.href ? 'cursor-pointer' : ''}`}
                     >
                       <span className={`${caps} text-[var(--g-muted)]`}>{c.label.toUpperCase()}</span>
-                      <span className="text-lg font-light md:text-xl">{c.value}</span>
+                      <span className="break-all text-lg font-light md:text-xl">{c.value}</span>
                     </div>
                   ))}
                   <div className={hairline} />
@@ -666,7 +812,7 @@ export default function GlassSite() {
           ref={handRef}
           className="pointer-events-none absolute left-0 top-0 z-[5]"
           style={{
-            width: 'clamp(230px, 26vw, 350px)',
+            width: 'clamp(200px, 26vw, 350px)',
             aspectRatio: '200 / 250',
             mixBlendMode: 'difference',
             willChange: 'transform, filter, opacity',
@@ -682,10 +828,10 @@ export default function GlassSite() {
       {/* chrome: header + bottom bar, difference blend so they survive the hand */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 text-white" style={{ mixBlendMode: 'difference' }}>
         <div ref={progressRef} className="h-[2px] origin-left bg-white" style={{ transform: 'scaleX(0)' }} />
-        <header className="pointer-events-auto flex items-center justify-between gap-4 px-6 py-5 md:px-12 lg:px-16">
+        <header className="pointer-events-auto flex items-center justify-between gap-4 px-5 py-5 md:px-12 lg:px-16">
           <button
             onClick={() => scrollToId('top')}
-            className="text-[12px] font-medium uppercase tracking-[0.35em]"
+            className="text-[11px] font-medium uppercase tracking-[0.28em] md:text-[12px] md:tracking-[0.35em]"
           >
             Taha&nbsp;&nbsp;Siraj
           </button>
@@ -701,7 +847,7 @@ export default function GlassSite() {
               </button>
             ))}
           </nav>
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-4 md:gap-5">
             <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className={`${caps} opacity-80 transition-opacity hover:opacity-100`}>
               + {theme === 'light' ? 'DARK' : 'LIGHT'}
             </button>
@@ -709,23 +855,23 @@ export default function GlassSite() {
               href={`https://wa.me/${profile.whatsapp}`}
               target="_blank"
               rel="noreferrer"
-              className="border border-white px-4 py-2.5 text-[10px] font-medium uppercase tracking-[0.22em] transition-colors hover:bg-white hover:text-black md:text-[11px]"
+              className="whitespace-nowrap border border-white px-3 py-2.5 text-[10px] font-medium uppercase tracking-[0.18em] transition-colors hover:bg-white hover:text-black md:px-4 md:text-[11px] md:tracking-[0.22em]"
             >
               BOOK A CALL
             </a>
           </div>
         </header>
-        <div className="mx-6 border-t border-white/25 md:mx-12 lg:mx-16" />
+        <div className="mx-5 border-t border-white/25 md:mx-12 lg:mx-16" />
       </div>
 
       <div
         className="pointer-events-none absolute inset-x-0 bottom-0 z-10 text-white"
         style={{ mixBlendMode: 'difference' }}
       >
-        <div className="mx-6 border-t border-white/25 md:mx-12 lg:mx-16" />
-        <div className={`${caps} flex items-center justify-between gap-4 px-6 py-4 md:px-12 lg:px-16`}>
+        <div className="mx-5 border-t border-white/25 md:mx-12 lg:mx-16" />
+        <div className={`${caps} flex items-center justify-between gap-4 px-5 py-4 md:px-12 lg:px-16`}>
           <span className="hidden sm:inline">MOVE — THE HAND FOLLOWS · PRESS TO TOUCH · DRAG TO SCROLL</span>
-          <span className="sm:hidden">PRESS + DRAG</span>
+          <span className="tracking-[0.16em] sm:hidden">PRESS + DRAG</span>
           <span className="flex items-center gap-5">
             <span className="hidden md:inline">OPEN TO WORK</span>
             <span ref={pctRef}>000%</span>
