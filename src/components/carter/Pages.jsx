@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ArrowUpRight, Download, Disc3 } from 'lucide-react';
 import { profile, skills, experience, education, services, socials, contactInfo } from '../../data/content';
+import GlassHand from './GlassHand';
 
 /* ---------------- ABOUT : desk collage ---------------- */
 export function AboutPage({ go }) {
@@ -147,6 +148,7 @@ export function AboutPage({ go }) {
 
 /* ---------------- LAB : motion experiments index ---------------- */
 const EXPERIMENTS = [
+  { title: 'Etched Glass Hand', desc: 'A shadowed hand behind frosted glass tracks your cursor — press to sharpen it flat, drag to move the page, type flips where fingers touch.', tags: ['CURSOR', 'DRAG', 'BLEND'], open: 'glass' },
   { title: 'Dual Wheel', desc: 'Scroll-hijacked project carousel, image + text wheels in sync.', tags: ['GSAP', 'WHEEL'], to: 'home' },
   { title: 'Torn Wipe', desc: 'Jagged paper-edge transitions between pages.', tags: ['TRANSITION'], to: 'home' },
   { title: 'Pendulum Badge', desc: 'Draggable studio pass with elastic swing physics.', tags: ['DRAG', 'ELASTIC'], to: 'studio' },
@@ -159,12 +161,15 @@ const EXPERIMENTS = [
 
 export function LabPage({ go }) {
   const [view, setView] = useState('list');
+  const [exp, setExp] = useState(null);
+  const openExp = (e) => (e.open ? setExp(e.open) : go && go(e.to));
   return (
     <div className="h-full overflow-y-auto">
+      {exp === 'glass' && <GlassHand onClose={() => setExp(null)} />}
       <div className="mx-auto max-w-5xl px-5 py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="mono text-[11px] tracking-[0.25em] text-[var(--muted)]">INDEX :: 08 EXPERIMENTS</p>
+            <p className="mono text-[11px] tracking-[0.25em] text-[var(--muted)]">INDEX :: {String(EXPERIMENTS.length).padStart(2, '0')} EXPERIMENTS</p>
             <h2 className="mt-2 text-5xl font-bold tracking-tight md:text-6xl">LAB</h2>
           </div>
           <div className="pill flex rounded-full p-1">
@@ -183,7 +188,7 @@ export function LabPage({ go }) {
         {view === 'list' ? (
           <div className="mt-8 divide-y divide-[var(--line)] border-y border-[var(--line)]">
             {EXPERIMENTS.map((e, i) => (
-              <button key={e.title} onClick={() => go && go(e.to)} className="group flex w-full items-center gap-4 py-4 text-left">
+              <button key={e.title} onClick={() => openExp(e)} className="group flex w-full items-center gap-4 py-4 text-left">
                 <span className="mono w-8 text-xs text-[var(--muted)]">{String(i + 1).padStart(2, '0')}</span>
                 <span className="flex-1 text-xl font-bold tracking-tight transition-transform group-hover:translate-x-1 md:text-2xl">
                   {e.title}
@@ -200,7 +205,7 @@ export function LabPage({ go }) {
         ) : (
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             {EXPERIMENTS.map((e, i) => (
-              <button key={e.title} onClick={() => go && go(e.to)} className="pill rounded-2xl p-5 text-left transition-transform hover:-translate-y-0.5">
+              <button key={e.title} onClick={() => openExp(e)} className="pill rounded-2xl p-5 text-left transition-transform hover:-translate-y-0.5">
                 <p className="mono text-[10px] tracking-[0.22em] text-[var(--muted)]">EXP. {String(i + 1).padStart(2, '0')}</p>
                 <p className="mt-2 text-xl font-bold">{e.title}</p>
                 <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{e.desc}</p>
