@@ -58,7 +58,7 @@ function SectionHead({ index, label, title }) {
         </p>
         <p className={`${caps} hidden text-[var(--g-muted)] md:block`}>TAHA SIRAJ · PORTFOLIO</p>
       </div>
-      <div className="mt-8 overflow-hidden md:mt-12">
+      <div className="mt-8 overflow-hidden md:mt-12" style={{ perspective: '900px' }}>
         <h2
           className="gs-title font-light leading-[1.04] tracking-[-0.02em]"
           style={{ fontSize: 'clamp(34px, 8.5vw, 92px)' }}
@@ -103,16 +103,34 @@ function ProjectRow({ p, i, measure }) {
         </p>
         <p className={`${caps} mt-4 text-[var(--g-muted)]`}>{p.tech.join(' · ')}</p>
       </div>
-      <div className="col-span-2 md:col-span-1">
+      <div className="col-span-2 md:col-span-1" style={{ perspective: '900px' }}>
         {p.image ? (
-          <img
-            src={p.image}
-            alt={p.title}
-            loading="lazy"
-            decoding="async"
-            onLoad={measure}
-            className="aspect-[4/3] w-full border border-[var(--g-line)] object-cover object-top grayscale transition duration-700 group-hover:grayscale-0 md:w-60"
-          />
+          <div
+            className="gs-thumb relative overflow-hidden border border-[var(--g-line)] will-change-transform md:w-60"
+            onPointerMove={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const rx = ((e.clientY - r.top) / r.height - 0.5) * -14;
+              const ry = ((e.clientX - r.left) / r.width - 0.5) * 16;
+              gsap.to(e.currentTarget, { rotateX: rx, rotateY: ry, scale: 1.04, duration: 0.5, ease: 'power2.out' });
+              const glare = e.currentTarget.querySelector('.gs-glare');
+              if (glare) glare.style.background = `radial-gradient(420px circle at ${e.clientX - r.left}px ${e.clientY - r.top}px, rgba(255,255,255,0.35), transparent 65%)`;
+            }}
+            onPointerLeave={(e) => {
+              gsap.to(e.currentTarget, { rotateX: 0, rotateY: 0, scale: 1, duration: 0.9, ease: 'elastic.out(1, 0.55)' });
+              const glare = e.currentTarget.querySelector('.gs-glare');
+              if (glare) glare.style.background = 'transparent';
+            }}
+          >
+            <img
+              src={p.image}
+              alt={p.title}
+              loading="lazy"
+              decoding="async"
+              onLoad={measure}
+              className="aspect-[4/3] w-full object-cover object-top grayscale transition duration-700 group-hover:grayscale-0"
+            />
+            <div className="gs-glare pointer-events-none absolute inset-0" />
+          </div>
         ) : (
           <div
             className="flex aspect-[4/3] w-full items-center justify-center border border-[var(--g-line)] md:w-60"
@@ -128,17 +146,17 @@ function ProjectRow({ p, i, measure }) {
   );
 }
 
-/* THREE.js glass dust: soft particles suspended behind the pane.
-   Parallax follows the hand; pressing swells the dust. Lazy-loaded. */
-function GlassDust({ simRef, theme }) {
+/* THREE.js extreme glass world: shader fog pane + floating glass shards
+   + dust depth layers + hand light. Scroll drives the camera through
+   the glass; pressing sends a ripple ring across the pane. Lazy-loaded. */
+function GlassScene3D({ simRef, theme }) {
   const canvasRef = useRef(null);
-  const matRef = useRef(null);
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  const apiRef = useRef(null);
 
   useEffect(() => {
-    if (matRef.current)
-      matRef.current.color.set(theme === 'light' ? 0x8a8a84 : 0xcfcfc8);
+    if (apiRef.current) apiRef.current.setTheme(theme);
   }, [theme]);
 
   useEffect(() => {
@@ -156,49 +174,181 @@ function GlassDust({ simRef, theme }) {
       if (disposed || !canvasRef.current) return;
       const canvas = canvasRef.current;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
-      renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+      const mobile = window.innerWidth < 768;
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(mobile ? 1.5 : 2, window.devicePixelRatio || 1));
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
       camera.position.z = 14;
-      const N = window.innerWidth < 768 ? 380 : 850;
-      const pos = new Float32Array(N * 3);
-      for (let i = 0; i < N; i++) {
-        pos[i * 3] = (Math.random() - 0.5) * 36;
-        pos[i * 3 + 1] = (Math.random() - 0.5) * 21;
-        pos[i * 3 + 2] = (Math.random() - 0.5) * 10;
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const c = document.createElement('canvas');
-      c.width = c.height = 64;
-      const g = c.getContext('2d');
-      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      grad.addColorStop(0, 'rgba(255,255,255,1)');
-      grad.addColorStop(0.4, 'rgba(255,255,255,0.5)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 64, 64);
-      const mat = new THREE.PointsMaterial({
-        size: 0.16,
-        map: new THREE.CanvasTexture(c),
+
+      /* --- shader fog pane --- */
+      const fogUniforms = {
+        uTime: { value: 0 },
+        uHand: { value: new THREE.Vector2(0.62, 0.56) },
+        uPress: { value: 0 },
+        uDark: { value: themeRef.current === 'dark' ? 1 : 0 },
+        uRes: { value: new THREE.Vector2(1, 1) },
+      };
+      const fog = new THREE.Mesh(
+        new THREE.PlaneGeometry(60, 36),
+        new THREE.ShaderMaterial({
+          uniforms: fogUniforms,
+          transparent: true,
+          depthWrite: false,
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: `
+            uniform float uTime; uniform vec2 uHand; uniform float uPress;
+            uniform float uDark; uniform vec2 uRes; varying vec2 vUv;
+            float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float noise(vec2 p){
+              vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+              return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                         mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+            }
+            float fbm(vec2 p){
+              float v = 0.0; float a = 0.5;
+              for (int i = 0; i < 4; i++){ v += a * noise(p); p *= 2.03; a *= 0.5; }
+              return v;
+            }
+            void main(){
+              vec2 asp = vec2(uRes.x / uRes.y, 1.0);
+              vec2 uv = vUv;
+              float n = fbm(uv * asp * 3.0 + vec2(uTime * 0.02, uTime * 0.013));
+              float n2 = fbm(uv * asp * 6.5 - vec2(uTime * 0.016, uTime * 0.008));
+              vec3 col = mix(mix(vec3(0.90), vec3(1.0), n), mix(vec3(0.04), vec3(0.14), n), uDark);
+              float alpha = 0.10 + 0.24 * n + 0.10 * n2;
+              float d = distance(uv * asp, uHand * asp);
+              float glow = smoothstep(0.55, 0.0, d);
+              alpha += glow * (0.04 + uPress * 0.10);
+              float ring = smoothstep(0.025, 0.0, abs(d - (0.15 + uPress * 0.12))) * uPress;
+              col += ring * 0.3;
+              alpha += ring * 0.3;
+              float vig = smoothstep(1.25, 0.45, distance(uv, vec2(0.5)));
+              gl_FragColor = vec4(col, alpha * (0.55 + 0.45 * vig));
+            }`,
+        })
+      );
+      fog.position.z = -7;
+      scene.add(fog);
+
+      /* --- lights --- */
+      scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+      const key = new THREE.DirectionalLight(0xffffff, 2.2);
+      key.position.set(6, 8, 10);
+      scene.add(key);
+      const handLight = new THREE.PointLight(0xffffff, 40, 34, 2);
+      handLight.position.set(0, 0, 6);
+      scene.add(handLight);
+
+      /* --- floating glass shards --- */
+      const world = new THREE.Group();
+      scene.add(world);
+      const shardMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf5f5f2,
         transparent: true,
-        opacity: 0.5,
-        depthWrite: false,
-        color: themeRef.current === 'light' ? 0x8a8a84 : 0xcfcfc8,
+        opacity: 0.16,
+        roughness: 0.12,
+        metalness: 0,
+        clearcoat: 1,
+        clearcoatRoughness: 0.1,
+        side: THREE.DoubleSide,
       });
-      matRef.current = mat;
-      const points = new THREE.Points(geo, mat);
-      scene.add(points);
+      const edgeMat = new THREE.LineBasicMaterial({
+        color: themeRef.current === 'dark' ? 0xcfcfc8 : 0x55554f,
+        transparent: true,
+        opacity: 0.4,
+      });
+      const geos = [
+        new THREE.IcosahedronGeometry(1, 0),
+        new THREE.OctahedronGeometry(1, 0),
+        new THREE.TetrahedronGeometry(1, 0),
+        new THREE.TorusGeometry(0.8, 0.28, 10, 28),
+      ];
+      const shards = [];
+      const shardCount = mobile ? 9 : 16;
+      for (let i = 0; i < shardCount; i++) {
+        const geo = geos[i % geos.length];
+        const mesh = new THREE.Mesh(geo, shardMat);
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 18), edgeMat);
+        mesh.add(edges);
+        const sc = 0.35 + Math.random() * 1.05;
+        mesh.scale.setScalar(sc);
+        mesh.position.set(
+          (Math.random() - 0.5) * 27,
+          (Math.random() - 0.5) * 15,
+          -4 + Math.random() * 6
+        );
+        mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        world.add(mesh);
+        shards.push({
+          mesh,
+          baseY: mesh.position.y,
+          speed: 0.15 + Math.random() * 0.5,
+          phase: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 0.35,
+        });
+      }
+
+      /* --- dust depth layers --- */
+      const dustLayers = [];
+      const sprite = (() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 64;
+        const g = c.getContext('2d');
+        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(0.4, 'rgba(255,255,255,0.5)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      })();
+      [
+        { n: mobile ? 260 : 600, size: 0.13, z: 2 },
+        { n: mobile ? 160 : 380, size: 0.24, z: -2 },
+      ].forEach(({ n, size, z }) => {
+        const pos = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          pos[i * 3] = (Math.random() - 0.5) * 36;
+          pos[i * 3 + 1] = (Math.random() - 0.5) * 21;
+          pos[i * 3 + 2] = z + (Math.random() - 0.5) * 4;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.PointsMaterial({
+          size,
+          map: sprite,
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false,
+          color: themeRef.current === 'dark' ? 0xcfcfc8 : 0x8a8a84,
+        });
+        const points = new THREE.Points(geo, mat);
+        world.add(points);
+        dustLayers.push({ points, mat, baseSize: size });
+      });
+
+      apiRef.current = {
+        setTheme(t) {
+          fogUniforms.uDark.value = t === 'dark' ? 1 : 0;
+          edgeMat.color.set(t === 'dark' ? 0xcfcfc8 : 0x55554f);
+          dustLayers.forEach(({ mat }) => mat.color.set(t === 'dark' ? 0xcfcfc8 : 0x8a8a84));
+          shardMat.color.set(t === 'dark' ? 0x2a2a2a : 0xf5f5f2);
+        },
+      };
+      apiRef.current.setTheme(themeRef.current);
+
       onResize = () => {
         const w = canvas.clientWidth || 1;
         const h = canvas.clientHeight || 1;
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
+        fogUniforms.uRes.value.set(w, h);
       };
       onResize();
       window.addEventListener('resize', onResize);
+
       let px = 0;
       let py = 0;
       const loop = (t) => {
@@ -208,14 +358,36 @@ function GlassDust({ simRef, theme }) {
         const h = canvas.clientHeight || 1;
         const nx = (sim.hx / w - 0.5) * 2;
         const ny = (sim.hy / h - 0.5) * 2;
-        px += (nx - px) * 0.04;
-        py += (ny - py) * 0.04;
-        points.rotation.y = px * 0.22 + t * 0.000012;
-        points.rotation.x = py * 0.14;
-        points.position.x = -px * 0.7;
-        points.position.y = py * 0.5 + ((sim.y % 900) / 900) * 1.1;
-        mat.size = 0.16 + sim.press * 0.13;
-        mat.opacity = 0.5 + sim.press * 0.3;
+        px += (nx - px) * 0.045;
+        py += (ny - py) * 0.045;
+        const prog = sim.minY < 0 ? Math.min(1, Math.max(0, sim.y / sim.minY)) : 0;
+        const time = t * 0.001;
+
+        fogUniforms.uTime.value = time;
+        fogUniforms.uHand.value.set(sim.hx / w, 1 - sim.hy / h);
+        fogUniforms.uPress.value += (sim.press - fogUniforms.uPress.value) * 0.18;
+
+        world.rotation.y = px * 0.24;
+        world.rotation.x = py * 0.15;
+        world.position.x = -px * 0.8;
+        world.position.y = py * 0.55 + prog * 2.2;
+        camera.position.z = 14 - prog * 2.6;
+        camera.rotation.z = prog * 0.025;
+
+        handLight.position.set(px * 11, -py * 7, 6);
+        handLight.intensity = 40 + sim.press * 90;
+
+        shards.forEach((sh) => {
+          sh.mesh.rotation.y += (0.0016 + sh.spin * 0.004) * (1 + sim.press * 2.2);
+          sh.mesh.rotation.x += 0.0011 * sh.speed * (1 + sim.press * 1.6);
+          sh.mesh.position.y = sh.baseY + Math.sin(time * sh.speed + sh.phase) * 0.45;
+        });
+        dustLayers.forEach(({ points, mat, baseSize }, i) => {
+          points.rotation.y = px * (0.1 + i * 0.08) + time * 0.004 * (i + 1);
+          mat.size = baseSize * (1 + sim.press * 0.8);
+          mat.opacity = 0.5 + sim.press * 0.3;
+        });
+
         renderer.render(scene, camera);
         if (!reduced) raf = requestAnimationFrame(loop);
       };
@@ -334,7 +506,7 @@ export default function GlassSite() {
     if (!reduced) {
       const revealEls = content.querySelectorAll('.gs-reveal');
       gsap.set(revealEls, { opacity: 0, y: 34 });
-      gsap.set(content.querySelectorAll('.gs-title'), { yPercent: 115 });
+      gsap.set(content.querySelectorAll('.gs-title'), { yPercent: 115, rotateX: -72, transformOrigin: '50% 100%' });
       io = new IntersectionObserver(
         (entries) => {
           entries.forEach((e) => {
@@ -346,7 +518,7 @@ export default function GlassSite() {
             });
             const title = e.target.querySelector('.gs-title');
             if (title)
-              gsap.to(title, { yPercent: 0, duration: 1.15, delay: delay + 0.08, ease: 'power4.out' });
+              gsap.to(title, { yPercent: 0, rotateX: 0, duration: 1.25, delay: delay + 0.08, ease: 'power4.out' });
             e.target.querySelectorAll('[data-count]').forEach((el) => {
               const end = parseFloat(el.dataset.count);
               const obj = { v: 0 };
@@ -374,20 +546,20 @@ export default function GlassSite() {
         s.ty = scene.clientHeight * 0.44 + Math.cos(now / 2200) * 20;
       }
 
-      const follow = reduced ? 1 : s.dragging || s.pressTarget ? 0.38 : 0.16;
+      const follow = reduced ? 1 : s.dragging || s.pressTarget ? 0.42 : 0.19;
       const px = s.hx;
       s.hx += (s.tx - s.hx) * Math.min(1, follow * frame);
       s.hy += (s.ty - s.hy) * Math.min(1, follow * frame);
       s.tilt += (Math.max(-7, Math.min(7, (s.hx - px) * 0.55)) - s.tilt) * 0.08;
 
-      s.press += (s.pressTarget - s.press) * Math.min(1, (reduced ? 1 : 0.2) * frame);
+      s.press += (s.pressTarget - s.press) * Math.min(1, (reduced ? 1 : 0.24) * frame);
       const p = s.press;
 
       if (s.tween && s.tween.isActive()) {
         /* gsap owns s.y during nav tweens */
       } else if (!s.dragging) {
         s.y += s.vy * frame;
-        s.vy *= Math.pow(0.94, frame);
+        s.vy *= Math.pow(0.95, frame);
         if (s.y > 0) { s.y += (0 - s.y) * Math.min(1, 0.14 * frame); s.vy = 0; }
         if (s.y < s.minY) { s.y += (s.minY - s.y) * Math.min(1, 0.14 * frame); s.vy = 0; }
         if (Math.abs(s.vy) < 0.02) s.vy = 0;
@@ -399,7 +571,8 @@ export default function GlassSite() {
         `translate3d(${s.hx.toFixed(1)}px, ${s.hy.toFixed(1)}px, 0) rotate(${s.tilt.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
       hand.style.filter = `blur(${(15 - p * 14).toFixed(1)}px)`;
       hand.style.opacity = ((0.46 + p * 0.5) * dim).toFixed(3);
-      content.style.transform = `translate3d(0, ${s.y.toFixed(1)}px, 0)`;
+      const skew = reduced ? 0 : Math.max(-2.4, Math.min(2.4, s.vy * -0.055));
+      content.style.transform = `translate3d(0, ${s.y.toFixed(1)}px, 0) skewY(${skew.toFixed(3)}deg)`;
 
       const prog = s.minY < 0 ? Math.min(1, Math.max(0, s.y / s.minY)) : 0;
       if (progressRef.current)
@@ -504,9 +677,9 @@ export default function GlassSite() {
   const inputCls =
     'w-full border-b border-[var(--g-line)] bg-transparent py-3 text-base font-light outline-none transition-colors placeholder:text-[var(--g-muted)] focus:border-[var(--g-ink)]';
   const btnSolid =
-    'inline-block bg-[var(--g-ink)] px-6 py-3.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[var(--g-bg)] md:text-[11px]';
+    'inline-block bg-[var(--g-ink)] px-6 py-3.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[var(--g-bg)] shadow-[0_14px_34px_rgba(0,0,0,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_42px_rgba(0,0,0,0.2)] active:translate-y-0 active:scale-[0.98] md:text-[11px]';
   const btnGhost =
-    'inline-block border border-[var(--g-ink)] px-6 py-3.5 text-[10px] font-medium uppercase tracking-[0.22em] md:text-[11px]';
+    'inline-block border border-[var(--g-ink)] px-6 py-3.5 text-[10px] font-medium uppercase tracking-[0.22em] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[var(--g-ink)] hover:text-[var(--g-bg)] active:translate-y-0 active:scale-[0.98] md:text-[11px]';
 
   return (
     <div
@@ -555,7 +728,7 @@ export default function GlassSite() {
           }}
         />
 
-        <GlassDust simRef={sim} theme={theme} />
+        <GlassScene3D simRef={sim} theme={theme} />
 
         {/* draggable page */}
         <div ref={contentRef} className="absolute inset-x-0 top-0 z-[2] will-change-transform">
