@@ -120,6 +120,17 @@ export const experience = [
 
 export const projects = [
   {
+    title: 'AMMIGE',
+    description:
+      'Women handbag brand built from zero. Storefront, admin panel, orders, payments and analytics, all built and run by me.',
+    tech: ['React.js', 'PHP API', 'MySQL', 'Cloudinary'],
+    liveLink: 'https://ammige.com',
+    githubLink: 'https://github.com/ammige',
+    image:
+      'https://res.cloudinary.com/bovj3kiu/image/upload/w_800,f_auto,q_auto/v1793636777/ammige/migrated/afuzrpmqi3i6y1wfrhrx.jpg',
+    featured: true,
+  },
+  {
     title: 'WAKISSHA School Management System',
     description:
       'Full-stack school management platform for 500+ students — examination management, fee invoicing, payment tracking, reporting and role-based access control.',

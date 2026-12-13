@@ -63,6 +63,23 @@ function SectionHead({ index, label, title }) {
 const LEGIT_PROJECTS = projects.filter((p) => p.image);
 const clean = (t = '') => t.replace(/[\u2014\u2013]/g, '\u00b7');
 const short = (t = '') => clean(t).split('. ')[0].replace(/\.$/, '') + '.';
+const PROJECT_LINES = {
+  AMMIGE: 'A brand from zero. Store, admin, orders. Built and run by one hand.',
+  'WAKISSHA School Management System': '500 students. Fees, exams, records. One system, zero chaos.',
+  'Product Manager App': 'Stock in. Stock out. Nothing lost in between.',
+  'TVS Emerald Auralis · Landing Page': 'Attention in. Leads out. Nothing wasted.',
+  OpenCodeShare: 'Share code. No signup. It deletes itself.',
+  'Facebook Clone': 'The feed, rebuilt by hand. Pixel by pixel.',
+  'Creative Animation Website': 'Motion is meaning. Scroll and see.',
+};
+const SERVICE_LINES = {
+  'Full-Stack Web Apps': 'End to end. Database to pixel.',
+  'Shopify Development': 'Stores built to sell, not to decorate.',
+  'Scroll & Motion Design': 'Movement with meaning. Nothing random.',
+  'REST API Development': 'Clean contracts between machines.',
+  'UI/UX & Motion Design': 'Clarity is the design.',
+  'Performance & SEO': 'Speed is respect for time.',
+};
 
 function ProjectRow({ p, i, measure, onHover }) {
   const initials = p.title
@@ -93,7 +110,7 @@ function ProjectRow({ p, i, measure, onHover }) {
           <span className="ml-3 inline-block align-top text-[0.45em] text-[var(--g-muted)]">↗</span>
         </h3>
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--g-muted)]">
-          {short(p.description)}
+          {PROJECT_LINES[clean(p.title)] || short(p.description)}
         </p>
         <p className={`${caps} mt-4 text-[var(--g-muted)]`}>
           <span className="grad-text mr-2">●</span>
@@ -600,6 +617,13 @@ export default function GlassSite() {
         { threshold: 0.08 }
       );
       ioTimer = setTimeout(() => revealEls.forEach((el) => io.observe(el)), 900);
+      if (heroTitleRef.current) {
+        gsap.fromTo(
+          heroTitleRef.current,
+          { y: 60, opacity: 0, rotateX: -38, transformOrigin: '50% 100%' },
+          { y: 0, opacity: 1, rotateX: 0, duration: 1.4, delay: 0.95, ease: 'power4.out' }
+        );
+      }
     }
 
     let raf;
@@ -850,28 +874,29 @@ export default function GlassSite() {
             </p>
             <h1
               ref={heroTitleRef}
-              className="gs-reveal font-display mt-8 max-w-[1150px] font-medium leading-[1.04] tracking-[-0.01em] md:mt-12"
+              className="font-display mt-8 max-w-[1150px] font-medium leading-[1.04] tracking-[-0.01em] md:mt-12"
               style={{ fontSize: 'clamp(38px, 9.5vw, 110px)', transitionDelay: '80ms' }}
             >
-              I make websites you can touch through the{' '}
-              <span className="font-serif-it grad-text pr-2">glass.</span>
+              Seen through <span className="font-serif-it grad-text pr-1">glass.</span>
+              <br />
+              Felt through <span className="font-serif-it grad-text pr-2">code.</span>
             </h1>
             <div className="mt-auto flex flex-wrap items-end justify-between gap-8 pt-16">
               <p className="gs-reveal max-w-sm text-[15px] leading-relaxed text-[var(--g-muted)]" style={{ transitionDelay: '160ms' }}>
-                MERN developer. Bold web experiences, built in Karachi.
+                Code is thought made touchable. I build the touch. Karachi, Pakistan.
               </p>
               <div className="gs-reveal flex w-full flex-wrap gap-3 sm:w-auto" style={{ transitionDelay: '220ms' }}>
-                <span data-scroll="work" onPointerMove={magnet} onPointerLeave={magnetOff} className={`${btnSolid} flex-1 cursor-pointer text-center sm:flex-none`}>EXPLORE WORK</span>
-                <span data-scroll="services" onPointerMove={magnet} onPointerLeave={magnetOff} className={`${btnGhost} flex-1 cursor-pointer text-center sm:flex-none`}>HOW I WORK</span>
+                <span data-scroll="work" onPointerMove={magnet} onPointerLeave={magnetOff} className={`${btnSolid} flex-1 cursor-pointer text-center sm:flex-none`}>SEE THE WORK</span>
+                <span data-scroll="services" onPointerMove={magnet} onPointerLeave={magnetOff} className={`${btnGhost} flex-1 cursor-pointer text-center sm:flex-none`}>THE METHOD</span>
               </div>
             </div>
           </section>
 
-          <Marquee simRef={sim} items={['OPEN TO WORK', 'REACT', 'NEXT.JS', 'GSAP', 'THREE.JS', 'SHOPIFY', 'MERN']} />
+          <Marquee simRef={sim} items={['OPEN TO WORK', 'TRUTH', 'CRAFT', 'CODE', 'CLARITY', 'MOTION']} />
 
           {/* WORK */}
           <section ref={(el) => (sectionRefs.current.work = el)} className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
-            <SectionHead index="01" label="SELECTED WORK" title="Work, pressed flat." />
+            <SectionHead index="01" label="SELECTED WORK" title="Proof, not promises." />
             <div className="mt-10 md:mt-16">
               {LEGIT_PROJECTS.map((p, i) => (
                 <ProjectRow key={p.title} p={p} i={i} measure={measure} onHover={(v) => { sim.current.labelTarget = v; }} />
@@ -880,9 +905,13 @@ export default function GlassSite() {
             </div>
           </section>
 
+          <p className="font-serif-it grad-text gs-reveal px-5 py-16 text-center text-3xl leading-snug md:px-12 md:py-24 md:text-5xl">
+            What is built well needs no decoration.
+          </p>
+
           {/* ABOUT */}
           <section ref={(el) => (sectionRefs.current.about = el)} className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
-            <SectionHead index="02" label="ABOUT" title="Behind the glass." />
+            <SectionHead index="02" label="ABOUT" title="The hand behind the glass." />
             <div className="mt-10 grid gap-12 md:mt-16 lg:grid-cols-[380px_1fr] lg:gap-20">
               <figure className="gs-reveal">
                 <img
@@ -899,7 +928,7 @@ export default function GlassSite() {
               </figure>
               <div>
                 <p className="font-display gs-reveal max-w-2xl text-2xl font-medium leading-snug md:text-[34px]">
-                  Full stack products, Shopify stores, motion first interfaces.{' '}
+                  Interfaces should tell the truth. Fast. Clear. Honest.{' '}
                   <span className="font-serif-it grad-text">Currently at {experience[0].company}.</span>
                 </p>
                 <div className="gs-reveal mt-12 grid grid-cols-2 gap-y-10 border-t border-[var(--g-line)] pt-10 md:grid-cols-4">
@@ -927,7 +956,7 @@ export default function GlassSite() {
 
           {/* SERVICES */}
           <section ref={(el) => (sectionRefs.current.services = el)} className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
-            <SectionHead index="03" label="SERVICES" title="What I do." />
+            <SectionHead index="03" label="SERVICES" title="What I practice." />
             <div className="mt-10 md:mt-16">
               {services.map((s, i) => (
                 <div
@@ -937,7 +966,7 @@ export default function GlassSite() {
                 >
                   <p className={`${caps} text-[var(--g-muted)]`}>{String(i + 1).padStart(2, '0')}</p>
                   <h3 className="font-display min-w-0 break-words text-2xl font-medium tracking-[-0.01em] md:text-4xl">{s.title}</h3>
-                  <p className="max-w-md text-[15px] leading-relaxed text-[var(--g-muted)]">{short(s.desc)}</p>
+                  <p className="max-w-md text-[15px] leading-relaxed text-[var(--g-muted)]">{SERVICE_LINES[s.title] || short(s.desc)}</p>
                   <p className={`${caps} text-[var(--g-muted)]`}>{s.tags.join(' · ')}</p>
                 </div>
               ))}
@@ -945,9 +974,13 @@ export default function GlassSite() {
             </div>
           </section>
 
+          <p className="font-serif-it grad-text gs-reveal px-5 py-16 text-center text-3xl leading-snug md:px-12 md:py-24 md:text-5xl">
+            Clarity is kindness.
+          </p>
+
           {/* JOURNEY */}
           <section className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
-            <SectionHead index="04" label="JOURNEY" title="Experience + education." />
+            <SectionHead index="04" label="JOURNEY" title="The path so far." />
             <div className="mt-10 md:mt-16">
               {[
                 ...experience.map((e) => ({ ...e, org: e.company, kind: 'WORK' })),
@@ -972,7 +1005,7 @@ export default function GlassSite() {
 
           {/* SKILLS */}
           <section className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
-            <SectionHead index="05" label="TOOLS" title="Loaded and ready." />
+            <SectionHead index="05" label="TOOLS" title="Instruments." />
             <div className="mt-10 grid gap-x-16 md:mt-16 md:grid-cols-2">
               {skills.map((s, i) => (
                 <div
@@ -987,11 +1020,11 @@ export default function GlassSite() {
             </div>
           </section>
 
-          <Marquee simRef={sim} items={['SAY HELLO', 'KARACHI', 'WORLDWIDE', 'OPEN TO WORK']} />
+          <Marquee simRef={sim} items={['BEGIN', 'ONE MESSAGE', 'NO NOISE', 'OPEN TO WORK']} />
 
           {/* CONTACT */}
           <section ref={(el) => (sectionRefs.current.contact = el)} className="px-5 pb-16 pt-10 md:px-12 lg:px-16">
-            <SectionHead index="06" label="CONTACT" title="Say hello." />
+            <SectionHead index="06" label="CONTACT" title="Say the true thing." />
             <div className="mt-10 grid gap-14 md:mt-16 lg:grid-cols-2 lg:gap-24">
               <form
                 onSubmit={submit}
@@ -1032,7 +1065,7 @@ export default function GlassSite() {
               </form>
               <div className="gs-reveal" style={{ transitionDelay: '100ms' }}>
                 <p className="font-display max-w-md text-2xl font-medium leading-snug">
-                  One message. <span className="font-serif-it grad-text">Lands on my WhatsApp.</span>
+                  Words become work. <span className="font-serif-it grad-text">Start with one message.</span>
                 </p>
                 <div className="mt-10">
                   {contactInfo.map((c) => (
