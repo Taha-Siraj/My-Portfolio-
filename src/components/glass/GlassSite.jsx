@@ -18,17 +18,7 @@ import {
    Typography flips contrast wherever the fingers touch:
    white hand + mix-blend-mode: difference over ink on paper. */
 
-const EXPERIMENTS = [
-  ['Etched Glass Hand', 'CURSOR · DRAG · BLEND', 'YOU ARE HERE'],
-  ['Dual Wheel', 'GSAP · WHEEL', 'ARCHIVE'],
-  ['Torn Wipe', 'TRANSITION', 'ARCHIVE'],
-  ['Pendulum Badge', 'DRAG · ELASTIC', 'ARCHIVE'],
-  ['Letterform Rollover', 'TYPOGRAPHY', 'ARCHIVE'],
-  ['Desk Collage', 'LAYOUT', 'ARCHIVE'],
-  ['Command Palette', 'CMD-K', 'ARCHIVE'],
-  ['Theme Inversion', 'THEME', 'LIVE — TOP RIGHT'],
-  ['Letter Form', 'FORM', 'LIVE — CONTACT'],
-];
+
 
 function HandShape() {
   return (
@@ -52,15 +42,15 @@ const hairline = 'border-t border-[var(--g-line)]';
 function SectionHead({ index, label, title }) {
   return (
     <div className="gs-reveal">
-      <div className={`${hairline} flex items-baseline justify-between pt-5`}>
-        <p className={`${caps} text-[var(--g-muted)]`}>
-          {index} — {label}
+      <div className={`${hairline} pt-5`}>
+        <p className={caps}>
+          <span className="grad-text font-bold">{index}</span>
+          <span className="text-[var(--g-muted)]"> · {label}</span>
         </p>
-        <p className={`${caps} hidden text-[var(--g-muted)] md:block`}>TAHA SIRAJ · PORTFOLIO</p>
       </div>
       <div className="mt-8 overflow-hidden md:mt-12" style={{ perspective: '900px' }}>
         <h2
-          className="gs-title font-light leading-[1.04] tracking-[-0.02em]"
+          className="gs-title font-display font-medium leading-[1.04] tracking-[-0.01em]"
           style={{ fontSize: 'clamp(34px, 8.5vw, 92px)' }}
         >
           {title}
@@ -71,8 +61,10 @@ function SectionHead({ index, label, title }) {
 }
 
 const LEGIT_PROJECTS = projects.filter((p) => p.image);
+const clean = (t = '') => t.replace(/[\u2014\u2013]/g, '\u00b7');
+const short = (t = '') => clean(t).split('. ')[0].replace(/\.$/, '') + '.';
 
-function ProjectRow({ p, i, measure }) {
+function ProjectRow({ p, i, measure, onHover }) {
   const initials = p.title
     .split(' ')
     .filter(Boolean)
@@ -84,24 +76,29 @@ function ProjectRow({ p, i, measure }) {
   return (
     <article
       data-href={p.liveLink}
+      onPointerEnter={() => onHover && onHover(1)}
+      onPointerLeave={() => onHover && onHover(0)}
       className="gs-reveal group grid cursor-pointer grid-cols-[auto_1fr] items-start gap-x-5 gap-y-4 border-t border-[var(--g-line)] py-8 md:grid-cols-[64px_1fr_auto] md:gap-x-10 md:py-10"
       style={{ transitionDelay: `${(i % 3) * 70}ms` }}
       role="link"
-      aria-label={`${p.title} — open live site`}
+      aria-label={`${p.title} · open live site`}
     >
-      <p className={`${caps} pt-2 text-[var(--g-muted)]`}>{String(i + 1).padStart(2, '0')}</p>
+      <p className={`${caps} grad-text pt-2 font-bold`}>{String(i + 1).padStart(2, '0')}</p>
       <div className="min-w-0">
         <h3
-          className="break-words font-light leading-[1.08] tracking-[-0.015em] transition-transform duration-500 group-hover:translate-x-2"
+          className="font-display break-words font-medium leading-[1.08] tracking-[-0.01em] transition-transform duration-500 group-hover:translate-x-2"
           style={{ fontSize: 'clamp(24px, 6.5vw, 58px)' }}
         >
           {p.title}
           <span className="ml-3 inline-block align-top text-[0.45em] text-[var(--g-muted)]">↗</span>
         </h3>
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--g-muted)]">
-          {p.description}
+          {short(p.description)}
         </p>
-        <p className={`${caps} mt-4 text-[var(--g-muted)]`}>{p.tech.join(' · ')}</p>
+        <p className={`${caps} mt-4 text-[var(--g-muted)]`}>
+          <span className="grad-text mr-2">●</span>
+          {p.tech.join(' · ')}
+        </p>
       </div>
       <div className="col-span-2 md:col-span-1" style={{ perspective: '900px' }}>
         {p.image ? (
@@ -187,6 +184,7 @@ function GlassScene3D({ simRef, theme }) {
         uHand: { value: new THREE.Vector2(0.62, 0.56) },
         uPress: { value: 0 },
         uDark: { value: themeRef.current === 'dark' ? 1 : 0 },
+        uShock: { value: new THREE.Vector3(0.5, 0.5, 2) },
         uRes: { value: new THREE.Vector2(1, 1) },
       };
       const fog = new THREE.Mesh(
@@ -198,7 +196,7 @@ function GlassScene3D({ simRef, theme }) {
           vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
           fragmentShader: `
             uniform float uTime; uniform vec2 uHand; uniform float uPress;
-            uniform float uDark; uniform vec2 uRes; varying vec2 vUv;
+            uniform float uDark; uniform vec2 uRes; uniform vec3 uShock; varying vec2 vUv;
             float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
             float noise(vec2 p){
               vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -215,14 +213,23 @@ function GlassScene3D({ simRef, theme }) {
               vec2 uv = vUv;
               float n = fbm(uv * asp * 3.0 + vec2(uTime * 0.02, uTime * 0.013));
               float n2 = fbm(uv * asp * 6.5 - vec2(uTime * 0.016, uTime * 0.008));
-              vec3 col = mix(mix(vec3(0.90), vec3(1.0), n), mix(vec3(0.04), vec3(0.14), n), uDark);
-              float alpha = 0.10 + 0.24 * n + 0.10 * n2;
+              vec3 c1 = vec3(0.486, 0.227, 0.929);
+              vec3 c2 = vec3(0.024, 0.714, 0.831);
+              vec3 c3 = vec3(0.639, 0.902, 0.208);
+              float gt = fract(uv.x * 0.7 + uv.y * 0.4 + uTime * 0.02 + n * 0.35);
+              vec3 grad = gt < 0.5 ? mix(c1, c2, gt * 2.0) : mix(c2, c3, (gt - 0.5) * 2.0);
+              vec3 col = mix(mix(vec3(0.94), grad, 0.40), mix(vec3(0.05), grad, 0.58), uDark);
+              float alpha = 0.12 + 0.26 * n + 0.10 * n2;
               float d = distance(uv * asp, uHand * asp);
               float glow = smoothstep(0.55, 0.0, d);
               alpha += glow * (0.04 + uPress * 0.10);
               float ring = smoothstep(0.025, 0.0, abs(d - (0.15 + uPress * 0.12))) * uPress;
               col += ring * 0.3;
               alpha += ring * 0.3;
+              float sd = distance(uv * asp, uShock.xy * asp);
+              float shock = smoothstep(0.035, 0.0, abs(sd - uShock.z * 1.15)) * max(0.0, 1.0 - uShock.z);
+              col += shock * grad;
+              alpha += shock * 0.55;
               float vig = smoothstep(1.25, 0.45, distance(uv, vec2(0.5)));
               gl_FragColor = vec4(col, alpha * (0.55 + 0.45 * vig));
             }`,
@@ -243,21 +250,24 @@ function GlassScene3D({ simRef, theme }) {
       /* --- floating glass shards --- */
       const world = new THREE.Group();
       scene.add(world);
-      const shardMat = new THREE.MeshPhysicalMaterial({
-        color: 0xf5f5f2,
-        transparent: true,
-        opacity: 0.16,
-        roughness: 0.12,
-        metalness: 0,
-        clearcoat: 1,
-        clearcoatRoughness: 0.1,
-        side: THREE.DoubleSide,
-      });
-      const edgeMat = new THREE.LineBasicMaterial({
-        color: themeRef.current === 'dark' ? 0xcfcfc8 : 0x55554f,
-        transparent: true,
-        opacity: 0.4,
-      });
+      const shardColors = [0xa3e635, 0x22d3ee, 0xa78bfa, 0xfb7185];
+      const shardMats = shardColors.map(
+        (color) =>
+          new THREE.MeshPhysicalMaterial({
+            color,
+            transparent: true,
+            opacity: 0.2,
+            roughness: 0.12,
+            metalness: 0,
+            clearcoat: 1,
+            clearcoatRoughness: 0.1,
+            side: THREE.DoubleSide,
+          })
+      );
+      const edgeMats = shardColors.map(
+        (color) =>
+          new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 })
+      );
       const geos = [
         new THREE.IcosahedronGeometry(1, 0),
         new THREE.OctahedronGeometry(1, 0),
@@ -268,8 +278,11 @@ function GlassScene3D({ simRef, theme }) {
       const shardCount = mobile ? 9 : 16;
       for (let i = 0; i < shardCount; i++) {
         const geo = geos[i % geos.length];
-        const mesh = new THREE.Mesh(geo, shardMat);
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 18), edgeMat);
+        const mesh = new THREE.Mesh(geo, shardMats[i % shardMats.length]);
+        const edges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo, 18),
+          edgeMats[i % edgeMats.length]
+        );
         mesh.add(edges);
         const sc = 0.35 + Math.random() * 1.05;
         mesh.scale.setScalar(sc);
@@ -313,15 +326,29 @@ function GlassScene3D({ simRef, theme }) {
           pos[i * 3 + 1] = (Math.random() - 0.5) * 21;
           pos[i * 3 + 2] = z + (Math.random() - 0.5) * 4;
         }
+        const palette = [
+          [0.64, 0.9, 0.21],
+          [0.13, 0.83, 0.93],
+          [0.65, 0.55, 0.98],
+          [0.98, 0.45, 0.52],
+        ];
+        const col = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          const c = palette[i % palette.length];
+          col[i * 3] = c[0];
+          col[i * 3 + 1] = c[1];
+          col[i * 3 + 2] = c[2];
+        }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
         const mat = new THREE.PointsMaterial({
           size,
           map: sprite,
           transparent: true,
-          opacity: 0.5,
+          opacity: 0.55,
           depthWrite: false,
-          color: themeRef.current === 'dark' ? 0xcfcfc8 : 0x8a8a84,
+          vertexColors: true,
         });
         const points = new THREE.Points(geo, mat);
         world.add(points);
@@ -331,9 +358,7 @@ function GlassScene3D({ simRef, theme }) {
       apiRef.current = {
         setTheme(t) {
           fogUniforms.uDark.value = t === 'dark' ? 1 : 0;
-          edgeMat.color.set(t === 'dark' ? 0xcfcfc8 : 0x55554f);
-          dustLayers.forEach(({ mat }) => mat.color.set(t === 'dark' ? 0xcfcfc8 : 0x8a8a84));
-          shardMat.color.set(t === 'dark' ? 0x2a2a2a : 0xf5f5f2);
+          shardMats.forEach((m) => { m.opacity = t === 'dark' ? 0.26 : 0.2; });
         },
       };
       apiRef.current.setTheme(themeRef.current);
@@ -366,6 +391,11 @@ function GlassScene3D({ simRef, theme }) {
         fogUniforms.uTime.value = time;
         fogUniforms.uHand.value.set(sim.hx / w, 1 - sim.hy / h);
         fogUniforms.uPress.value += (sim.press - fogUniforms.uPress.value) * 0.18;
+        if (sim.shock) {
+          const sp = (performance.now() - sim.shock.t) / 900;
+          fogUniforms.uShock.value.set(sim.shock.x, sim.shock.y, sp);
+          if (sp > 1) sim.shock = null;
+        }
 
         world.rotation.y = px * 0.24;
         world.rotation.x = py * 0.15;
@@ -376,9 +406,10 @@ function GlassScene3D({ simRef, theme }) {
 
         handLight.position.set(px * 11, -py * 7, 6);
         handLight.intensity = 40 + sim.press * 90;
+        handLight.color.setHSL((time * 0.03) % 1, 0.85, 0.65);
 
         shards.forEach((sh) => {
-          sh.mesh.rotation.y += (0.0016 + sh.spin * 0.004) * (1 + sim.press * 2.2);
+          sh.mesh.rotation.y += (0.0016 + sh.spin * 0.004) * (1 + sim.press * 2.2 + Math.min(3, Math.abs(sim.vel || 0) * 0.004));
           sh.mesh.rotation.x += 0.0011 * sh.speed * (1 + sim.press * 1.6);
           sh.mesh.position.y = sh.baseY + Math.sin(time * sh.speed + sh.phase) * 0.45;
         });
@@ -411,10 +442,45 @@ function GlassScene3D({ simRef, theme }) {
   );
 }
 
+/* velocity marquee: scroll faster, band flies */
+function Marquee({ simRef, items }) {
+  const innerRef = useRef(null);
+  useEffect(() => {
+    let x = 0;
+    const tick = () => {
+      const el = innerRef.current;
+      if (!el) return;
+      const vel = Math.abs(simRef.current.vel || 0);
+      x -= 1.15 + vel * 0.055;
+      const half = el.scrollWidth / 2;
+      if (half > 0 && -x >= half) x += half;
+      el.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+    };
+    gsap.ticker.add(tick);
+    return () => gsap.ticker.remove(tick);
+  }, [simRef]);
+  const row = items.map((t) => `${t} \u2726 `).join('');
+  return (
+    <div className="overflow-hidden border-y border-[var(--g-line)] py-4 md:py-6" aria-hidden="true">
+      <div
+        ref={innerRef}
+        className="font-display grad-text whitespace-nowrap text-4xl font-semibold uppercase leading-none will-change-transform md:text-6xl"
+      >
+        <span>{row}</span>
+        <span>{row}</span>
+      </div>
+    </div>
+  );
+}
+
 export default function GlassSite() {
   const sceneRef = useRef(null);
   const contentRef = useRef(null);
   const handRef = useRef(null);
+  const ghost1Ref = useRef(null);
+  const ghost2Ref = useRef(null);
+  const labelRef = useRef(null);
+  const heroTitleRef = useRef(null);
   const progressRef = useRef(null);
   const pctRef = useRef(null);
   const sectionRefs = useRef({});
@@ -427,7 +493,9 @@ export default function GlassSite() {
   const sim = useRef({
     tx: -999, ty: -999, hx: -999, hy: -999,
     press: 0, pressTarget: 0,
-    y: 0, vy: 0, minY: 0,
+    y: 0, targetY: 0, vy: 0, vel: 0, minY: 0,
+    g1x: -999, g1y: -999, g2x: -999, g2y: -999,
+    labelTarget: 0, labelO: 0, shock: null,
     dragging: false, startX: 0, startY: 0, startContentY: 0,
     lastMoveY: 0, lastMoveT: 0, dragDist: 0,
     seenPointer: false, tilt: 0, formHover: false,
@@ -441,8 +509,8 @@ export default function GlassSite() {
     if (!scene || !content) return;
     const s = sim.current;
     s.minY = Math.min(0, scene.clientHeight - content.scrollHeight);
-    if (s.y < s.minY) s.y = s.minY;
-    if (s.y > 0) s.y = 0;
+    s.targetY = Math.max(s.minY, Math.min(0, s.targetY));
+    s.y = Math.max(s.minY - 60, Math.min(60, s.y));
   };
   const measure = () => measureRef.current();
 
@@ -463,7 +531,7 @@ export default function GlassSite() {
     }
     s.vy = 0;
     s.tween = gsap.to(s, {
-      y: target,
+      targetY: target,
       duration: 1.15,
       ease: 'power4.out',
       overwrite: 'auto',
@@ -555,15 +623,9 @@ export default function GlassSite() {
       s.press += (s.pressTarget - s.press) * Math.min(1, (reduced ? 1 : 0.24) * frame);
       const p = s.press;
 
-      if (s.tween && s.tween.isActive()) {
-        /* gsap owns s.y during nav tweens */
-      } else if (!s.dragging) {
-        s.y += s.vy * frame;
-        s.vy *= Math.pow(0.95, frame);
-        if (s.y > 0) { s.y += (0 - s.y) * Math.min(1, 0.14 * frame); s.vy = 0; }
-        if (s.y < s.minY) { s.y += (s.minY - s.y) * Math.min(1, 0.14 * frame); s.vy = 0; }
-        if (Math.abs(s.vy) < 0.02) s.vy = 0;
-      }
+      const lerpK = reduced ? 1 : s.dragging ? 0.34 : 0.095;
+      s.y += (s.targetY - s.y) * Math.min(1, lerpK * frame);
+      s.vel = s.targetY - s.y;
 
       const scale = 0.94 + p * 0.06;
       const dim = s.formHover ? 0.35 : 1;
@@ -571,7 +633,32 @@ export default function GlassSite() {
         `translate3d(${s.hx.toFixed(1)}px, ${s.hy.toFixed(1)}px, 0) rotate(${s.tilt.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
       hand.style.filter = `blur(${(15 - p * 14).toFixed(1)}px)`;
       hand.style.opacity = ((0.46 + p * 0.5) * dim).toFixed(3);
-      const skew = reduced ? 0 : Math.max(-2.4, Math.min(2.4, s.vy * -0.055));
+      if (s.g1x < -900) { s.g1x = s.g2x = s.hx; s.g1y = s.g2y = s.hy; }
+      s.g1x += (s.hx - s.g1x) * Math.min(1, 0.16 * frame);
+      s.g1y += (s.hy - s.g1y) * Math.min(1, 0.16 * frame);
+      s.g2x += (s.g1x - s.g2x) * Math.min(1, 0.11 * frame);
+      s.g2y += (s.g1y - s.g2y) * Math.min(1, 0.11 * frame);
+      const ghost = (el, gx, gy, o) => {
+        if (!el) return;
+        el.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) rotate(${s.tilt.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+        el.style.opacity = (p * o * dim).toFixed(3);
+      };
+      ghost(ghost1Ref.current, s.g1x, s.g1y, 0.17);
+      ghost(ghost2Ref.current, s.g2x, s.g2y, 0.09);
+      s.labelO += (s.labelTarget - s.labelO) * Math.min(1, 0.18 * frame);
+      if (labelRef.current) {
+        labelRef.current.style.transform =
+          `translate3d(${(s.hx + 20).toFixed(1)}px, ${(s.hy + 26).toFixed(1)}px, 0) scale(${(0.8 + s.labelO * 0.2).toFixed(3)})`;
+        labelRef.current.style.opacity = s.labelO.toFixed(3);
+      }
+      if (heroTitleRef.current && !reduced) {
+        const v = Math.max(-6, Math.min(6, s.vel * 0.02));
+        heroTitleRef.current.style.textShadow =
+          Math.abs(v) > 0.4
+            ? `${v.toFixed(1)}px 0 rgba(236,72,153,0.35), ${(-v).toFixed(1)}px 0 rgba(34,211,238,0.35)`
+            : 'none';
+      }
+      const skew = reduced ? 0 : Math.max(-3, Math.min(3, s.vel * -0.0045));
       content.style.transform = `translate3d(0, ${s.y.toFixed(1)}px, 0) skewY(${skew.toFixed(3)}deg)`;
 
       const prog = s.minY < 0 ? Math.min(1, Math.max(0, s.y / s.minY)) : 0;
@@ -585,10 +672,14 @@ export default function GlassSite() {
 
     const onKey = (e) => {
       if (e.target.matches('input, textarea')) return;
-      if (e.key === 'ArrowDown') { if (s.tween) { s.tween.kill(); s.tween = null; } s.vy -= 16; }
-      if (e.key === 'ArrowUp') { if (s.tween) { s.tween.kill(); s.tween = null; } s.vy += 16; }
-      if (e.key === 'PageDown') { if (s.tween) { s.tween.kill(); s.tween = null; } s.vy -= 46; }
-      if (e.key === 'PageUp') { if (s.tween) { s.tween.kill(); s.tween = null; } s.vy += 46; }
+      const jump = (d) => {
+        if (s.tween) { s.tween.kill(); s.tween = null; }
+        s.targetY = Math.max(s.minY, Math.min(0, s.targetY + d));
+      };
+      if (e.key === 'ArrowDown') jump(-260);
+      if (e.key === 'ArrowUp') jump(260);
+      if (e.key === 'PageDown') jump(-window.innerHeight * 0.85);
+      if (e.key === 'PageUp') jump(window.innerHeight * 0.85);
     };
     window.addEventListener('keydown', onKey);
 
@@ -614,7 +705,7 @@ export default function GlassSite() {
     const dy = e.clientY - s.startY;
     s.dragDist = Math.max(s.dragDist, Math.hypot(e.clientX - s.startX, dy));
     const raw = s.startContentY + dy;
-    s.y = raw > 0 ? raw * 0.35 : raw < s.minY ? s.minY + (raw - s.minY) * 0.35 : raw;
+    s.targetY = raw > 0 ? raw * 0.35 : raw < s.minY ? s.minY + (raw - s.minY) * 0.35 : raw;
     const now = performance.now();
     const dt = Math.max(1, now - s.lastMoveT);
     s.vy = ((e.clientY - s.lastMoveY) / dt) * 16.7;
@@ -634,12 +725,17 @@ export default function GlassSite() {
     if (s.tween) { s.tween.kill(); s.tween = null; }
     s.startX = e.clientX;
     s.startY = e.clientY;
-    s.startContentY = s.y;
+    s.startContentY = s.targetY;
     s.lastMoveY = e.clientY;
     s.lastMoveT = performance.now();
     s.dragDist = 0;
     s.vy = 0;
     s.downTarget = e.target;
+    s.shock = {
+      x: (e.clientX - rect.left) / rect.width,
+      y: 1 - (e.clientY - rect.top) / rect.height,
+      t: performance.now(),
+    };
     sceneRef.current.setPointerCapture?.(e.pointerId);
   };
 
@@ -649,6 +745,7 @@ export default function GlassSite() {
     s.dragging = false;
     s.pressTarget = 0;
     s.vy = Math.max(-46, Math.min(46, s.vy));
+    s.targetY = Math.max(s.minY, Math.min(0, s.targetY + s.vy * 15));
     if (s.dragDist < 7 && e && s.downTarget) {
       const link = s.downTarget.closest?.('[data-href]');
       const jump = s.downTarget.closest?.('[data-scroll]');
@@ -661,8 +758,21 @@ export default function GlassSite() {
   const onWheel = (e) => {
     const s = sim.current;
     if (s.tween) { s.tween.kill(); s.tween = null; }
-    s.vy = Math.max(-46, Math.min(46, s.vy - e.deltaY * 0.09));
+    const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    s.targetY = Math.max(s.minY, Math.min(0, s.targetY - delta));
   };
+
+  const magnet = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    gsap.to(e.currentTarget, {
+      x: (e.clientX - r.left - r.width / 2) * 0.28,
+      y: (e.clientY - r.top - r.height / 2) * 0.28,
+      duration: 0.4,
+      ease: 'power2.out',
+    });
+  };
+  const magnetOff = (e) =>
+    gsap.to(e.currentTarget, { x: 0, y: 0, duration: 0.85, ease: 'elastic.out(1, 0.4)' });
 
   const submit = (e) => {
     e.preventDefault();
@@ -677,15 +787,15 @@ export default function GlassSite() {
   const inputCls =
     'w-full border-b border-[var(--g-line)] bg-transparent py-3 text-base font-light outline-none transition-colors placeholder:text-[var(--g-muted)] focus:border-[var(--g-ink)]';
   const btnSolid =
-    'inline-block bg-[var(--g-ink)] px-6 py-3.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[var(--g-bg)] shadow-[0_14px_34px_rgba(0,0,0,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_42px_rgba(0,0,0,0.2)] active:translate-y-0 active:scale-[0.98] md:text-[11px]';
+    'grad-bg inline-block px-6 py-3.5 text-[10px] font-bold uppercase tracking-[0.22em] text-black shadow-[0_14px_34px_rgba(124,58,237,0.28)] transition-all duration-300 hover:shadow-[0_20px_42px_rgba(6,182,212,0.35)] active:translate-y-0 active:scale-[0.98] md:text-[11px]';
   const btnGhost =
-    'inline-block border border-[var(--g-ink)] px-6 py-3.5 text-[10px] font-medium uppercase tracking-[0.22em] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[var(--g-ink)] hover:text-[var(--g-bg)] active:translate-y-0 active:scale-[0.98] md:text-[11px]';
+    'inline-block border border-[var(--g-ink)] px-6 py-3.5 text-[10px] font-bold uppercase tracking-[0.22em] transition-all duration-300 hover:border-transparent hover:bg-[var(--g-ink)] hover:text-[var(--g-bg)] active:translate-y-0 active:scale-[0.98] md:text-[11px]';
 
   return (
     <div
       data-glass-theme={theme}
       className="glass-site relative h-[100dvh] w-full overflow-hidden bg-[var(--g-bg)] font-light text-[var(--g-ink)]"
-      style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+      style={{ fontFamily: "'Satoshi', 'Inter', system-ui, sans-serif" }}
     >
       {/* preloader */}
       <div
@@ -734,38 +844,40 @@ export default function GlassSite() {
         <div ref={contentRef} className="absolute inset-x-0 top-0 z-[2] will-change-transform">
           {/* HERO */}
           <section className="flex min-h-[100dvh] flex-col px-5 pb-28 pt-28 md:px-12 md:pt-36 lg:px-16">
-            <p className={`${caps} gs-reveal text-[var(--g-muted)]`}>
-              CREATIVE DEVELOPER · KARACHI, PAKISTAN
+            <p className={`${caps} gs-reveal`}>
+              <span className="grad-bg mr-3 inline-block h-2 w-2 rounded-full align-middle" />
+              <span className="text-[var(--g-muted)]">CREATIVE DEVELOPER · KARACHI</span>
             </p>
             <h1
-              className="gs-reveal mt-8 max-w-[1150px] font-light leading-[1.04] tracking-[-0.02em] md:mt-12"
+              ref={heroTitleRef}
+              className="gs-reveal font-display mt-8 max-w-[1150px] font-medium leading-[1.04] tracking-[-0.01em] md:mt-12"
               style={{ fontSize: 'clamp(38px, 9.5vw, 110px)', transitionDelay: '80ms' }}
             >
-              I make websites you can touch through the glass.
+              I make websites you can touch through the{' '}
+              <span className="font-serif-it grad-text pr-2">glass.</span>
             </h1>
             <div className="mt-auto flex flex-wrap items-end justify-between gap-8 pt-16">
               <p className="gs-reveal max-w-sm text-[15px] leading-relaxed text-[var(--g-muted)]" style={{ transitionDelay: '160ms' }}>
-                {profile.tagline}
+                MERN developer. Bold web experiences, built in Karachi.
               </p>
               <div className="gs-reveal flex w-full flex-wrap gap-3 sm:w-auto" style={{ transitionDelay: '220ms' }}>
-                <span data-scroll="work" className={`${btnSolid} flex-1 cursor-pointer text-center sm:flex-none`}>EXPLORE WORK</span>
-                <span data-scroll="services" className={`${btnGhost} flex-1 cursor-pointer text-center sm:flex-none`}>HOW I WORK</span>
+                <span data-scroll="work" onPointerMove={magnet} onPointerLeave={magnetOff} className={`${btnSolid} flex-1 cursor-pointer text-center sm:flex-none`}>EXPLORE WORK</span>
+                <span data-scroll="services" onPointerMove={magnet} onPointerLeave={magnetOff} className={`${btnGhost} flex-1 cursor-pointer text-center sm:flex-none`}>HOW I WORK</span>
               </div>
             </div>
           </section>
+
+          <Marquee simRef={sim} items={['OPEN TO WORK', 'REACT', 'NEXT.JS', 'GSAP', 'THREE.JS', 'SHOPIFY', 'MERN']} />
 
           {/* WORK */}
           <section ref={(el) => (sectionRefs.current.work = el)} className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
             <SectionHead index="01" label="SELECTED WORK" title="Work, pressed flat." />
             <div className="mt-10 md:mt-16">
               {LEGIT_PROJECTS.map((p, i) => (
-                <ProjectRow key={p.title} p={p} i={i} measure={measure} />
+                <ProjectRow key={p.title} p={p} i={i} measure={measure} onHover={(v) => { sim.current.labelTarget = v; }} />
               ))}
               <div className={hairline} />
             </div>
-            <p className={`${caps} mt-8 text-[var(--g-muted)]`}>
-              PRESS A PROJECT TO OPEN IT LIVE · {LEGIT_PROJECTS.length} SELECTED
-            </p>
           </section>
 
           {/* ABOUT */}
@@ -786,19 +898,16 @@ export default function GlassSite() {
                 </figcaption>
               </figure>
               <div>
-                <p className="gs-reveal max-w-2xl text-xl font-light leading-relaxed md:text-2xl">
-                  {profile.tagline} Currently {experience[0].title} at {experience[0].company} —
-                  building full-stack products, Shopify stores and motion-first interfaces.
-                </p>
-                <p className={`${caps} gs-reveal mt-8 text-[var(--g-muted)]`}>
-                  {profile.roles.join(' · ').toUpperCase()}
+                <p className="font-display gs-reveal max-w-2xl text-2xl font-medium leading-snug md:text-[34px]">
+                  Full stack products, Shopify stores, motion first interfaces.{' '}
+                  <span className="font-serif-it grad-text">Currently at {experience[0].company}.</span>
                 </p>
                 <div className="gs-reveal mt-12 grid grid-cols-2 gap-y-10 border-t border-[var(--g-line)] pt-10 md:grid-cols-4">
                   {profile.stats.map((s) => (
                     <div key={s.label}>
-                      <p className="text-4xl font-light sm:text-5xl md:text-6xl">
+                      <p className="font-display grad-text text-4xl font-semibold sm:text-5xl md:text-6xl">
                         <span data-count={s.value}>{s.value}</span>
-                        <span className="text-[var(--g-muted)]">{s.suffix}</span>
+                        <span>{s.suffix}</span>
                       </p>
                       <p className={`${caps} mt-2 text-[var(--g-muted)]`}>{s.label.toUpperCase()}</p>
                     </div>
@@ -827,8 +936,8 @@ export default function GlassSite() {
                   style={{ transitionDelay: `${(i % 3) * 70}ms` }}
                 >
                   <p className={`${caps} text-[var(--g-muted)]`}>{String(i + 1).padStart(2, '0')}</p>
-                  <h3 className="min-w-0 break-words text-2xl font-light tracking-[-0.01em] md:text-4xl">{s.title}</h3>
-                  <p className="max-w-md text-[15px] leading-relaxed text-[var(--g-muted)]">{s.desc}</p>
+                  <h3 className="font-display min-w-0 break-words text-2xl font-medium tracking-[-0.01em] md:text-4xl">{s.title}</h3>
+                  <p className="max-w-md text-[15px] leading-relaxed text-[var(--g-muted)]">{short(s.desc)}</p>
                   <p className={`${caps} text-[var(--g-muted)]`}>{s.tags.join(' · ')}</p>
                 </div>
               ))}
@@ -846,16 +955,15 @@ export default function GlassSite() {
               ].map((e, i) => (
                 <div
                   key={e.title}
-                  className="gs-reveal grid gap-2 border-t border-[var(--g-line)] py-8 md:grid-cols-[64px_220px_1fr_1fr] md:gap-10 md:py-9"
+                  className="gs-reveal grid gap-2 border-t border-[var(--g-line)] py-8 md:grid-cols-[64px_220px_1fr] md:gap-10 md:py-9"
                   style={{ transitionDelay: `${(i % 3) * 70}ms` }}
                 >
                   <p className={`${caps} text-[var(--g-muted)]`}>{e.kind}</p>
-                  <p className={`${caps} text-[var(--g-muted)]`}>{e.period.toUpperCase()}</p>
+                  <p className={`${caps} text-[var(--g-muted)]`}>{clean(e.period).toUpperCase()}</p>
                   <div>
-                    <h3 className="break-words text-xl font-light leading-tight md:text-[28px]">{e.title}</h3>
+                    <h3 className="font-display break-words text-xl font-medium leading-tight md:text-[28px]">{clean(e.title)}</h3>
                     <p className="mt-1 text-sm text-[var(--g-muted)]">{e.org}</p>
                   </div>
-                  <p className="max-w-md text-[15px] leading-relaxed text-[var(--g-muted)]">{e.desc}</p>
                 </div>
               ))}
               <div className={hairline} />
@@ -872,36 +980,18 @@ export default function GlassSite() {
                   className="gs-reveal flex items-baseline justify-between border-t border-[var(--g-line)] py-4"
                   style={{ transitionDelay: `${(i % 4) * 50}ms` }}
                 >
-                  <span className="min-w-0 break-words text-lg font-light md:text-2xl">{s.name}</span>
-                  <span className={`${caps} text-[var(--g-muted)]`}>{s.level}%</span>
+                  <span className="font-display min-w-0 break-words text-lg font-medium md:text-2xl">{s.name}</span>
+                  <span className={`${caps} grad-text font-bold`}>{s.level}%</span>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* LAB */}
-          <section className="px-5 pb-28 pt-10 md:px-12 lg:px-16">
-            <SectionHead index="06" label="LAB" title="Experiments." />
-            <div className="mt-10 md:mt-16">
-              {EXPERIMENTS.map(([title, tags, state], i) => (
-                <div
-                  key={title}
-                  className="gs-reveal grid grid-cols-[auto_1fr_auto] items-baseline gap-5 border-t border-[var(--g-line)] py-5 md:grid-cols-[64px_1fr_auto_auto] md:gap-10"
-                  style={{ transitionDelay: `${(i % 3) * 60}ms` }}
-                >
-                  <p className={`${caps} text-[var(--g-muted)]`}>{String(i + 1).padStart(2, '0')}</p>
-                  <h3 className="min-w-0 break-words text-xl font-light md:text-3xl">{title}</h3>
-                  <p className={`${caps} hidden text-[var(--g-muted)] md:block`}>{tags}</p>
-                  <p className={`${caps} ${state === 'YOU ARE HERE' ? '' : 'text-[var(--g-muted)]'}`}>{state}</p>
-                </div>
-              ))}
-              <div className={hairline} />
-            </div>
-          </section>
+          <Marquee simRef={sim} items={['SAY HELLO', 'KARACHI', 'WORLDWIDE', 'OPEN TO WORK']} />
 
           {/* CONTACT */}
           <section ref={(el) => (sectionRefs.current.contact = el)} className="px-5 pb-16 pt-10 md:px-12 lg:px-16">
-            <SectionHead index="07" label="CONTACT" title="Say hello." />
+            <SectionHead index="06" label="CONTACT" title="Say hello." />
             <div className="mt-10 grid gap-14 md:mt-16 lg:grid-cols-2 lg:gap-24">
               <form
                 onSubmit={submit}
@@ -937,13 +1027,12 @@ export default function GlassSite() {
                   className={`${inputCls} mt-1 resize-none`}
                 />
                 <button type="submit" className={`${btnSolid} mt-10 w-full cursor-pointer md:w-auto`}>
-                  {sent ? 'SENT — TALK SOON' : 'SEND VIA WHATSAPP'}
+                  {sent ? 'SENT · TALK SOON' : 'SEND VIA WHATSAPP'}
                 </button>
               </form>
               <div className="gs-reveal" style={{ transitionDelay: '100ms' }}>
-                <p className="max-w-md text-xl font-light leading-relaxed">
-                  A project, a role, or just a weird idea — write it plainly, it lands on my
-                  WhatsApp.
+                <p className="font-display max-w-md text-2xl font-medium leading-snug">
+                  One message. <span className="font-serif-it grad-text">Lands on my WhatsApp.</span>
                 </p>
                 <div className="mt-10">
                   {contactInfo.map((c) => (
@@ -971,13 +1060,42 @@ export default function GlassSite() {
             <footer className="mt-24 border-t border-[var(--g-line)] pb-20 pt-6">
               <div className={`${caps} flex flex-wrap items-center justify-between gap-4 text-[var(--g-muted)]`}>
                 <span>© 2026 TAHA SIRAJ</span>
-                <span className="hidden md:inline">ETCHED BY HAND · BUILT WITH REACT</span>
                 <span data-scroll="top" className="cursor-pointer text-[var(--g-ink)]">
                   BACK TO TOP ↑
                 </span>
               </div>
             </footer>
           </section>
+        </div>
+
+        {/* ghost trail hands */}
+        {[ghost2Ref, ghost1Ref].map((ref, i) => (
+          <div
+            key={i}
+            ref={ref}
+            className="pointer-events-none absolute left-0 top-0 z-[4]"
+            style={{
+              width: 'clamp(200px, 26vw, 350px)',
+              aspectRatio: '200 / 250',
+              mixBlendMode: 'difference',
+              filter: `blur(${i === 0 ? 12 : 7}px)`,
+              opacity: 0,
+              willChange: 'transform, opacity',
+            }}
+          >
+            <div style={{ transform: 'translate(-55.5%, -60.8%)' }} className="h-full w-full">
+              <HandShape />
+            </div>
+          </div>
+        ))}
+
+        {/* hover label follows the hand */}
+        <div
+          ref={labelRef}
+          className="grad-bg pointer-events-none absolute left-0 top-0 z-[6] px-4 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-black"
+          style={{ opacity: 0, willChange: 'transform, opacity' }}
+        >
+          OPEN \u2197
         </div>
 
         {/* the hand */}
@@ -1000,11 +1118,11 @@ export default function GlassSite() {
 
       {/* chrome: header + bottom bar, difference blend so they survive the hand */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 text-white" style={{ mixBlendMode: 'difference' }}>
-        <div ref={progressRef} className="h-[2px] origin-left bg-white" style={{ transform: 'scaleX(0)' }} />
+        <div ref={progressRef} className="grad-bg h-[3px] origin-left" style={{ transform: 'scaleX(0)' }} />
         <header className="pointer-events-auto flex items-center justify-between gap-4 px-5 py-5 md:px-12 lg:px-16">
           <button
             onClick={() => scrollToId('top')}
-            className="text-[11px] font-medium uppercase tracking-[0.28em] md:text-[12px] md:tracking-[0.35em]"
+            className="font-display text-[13px] font-semibold uppercase tracking-[0.28em] md:text-[14px] md:tracking-[0.35em]"
           >
             Taha&nbsp;&nbsp;Siraj
           </button>
@@ -1025,6 +1143,8 @@ export default function GlassSite() {
               + {theme === 'light' ? 'DARK' : 'LIGHT'}
             </button>
             <a
+              onPointerMove={magnet}
+              onPointerLeave={magnetOff}
               href={`https://wa.me/${profile.whatsapp}`}
               target="_blank"
               rel="noreferrer"
@@ -1043,7 +1163,7 @@ export default function GlassSite() {
       >
         <div className="mx-5 border-t border-white/25 md:mx-12 lg:mx-16" />
         <div className={`${caps} flex items-center justify-between gap-4 px-5 py-4 md:px-12 lg:px-16`}>
-          <span className="hidden sm:inline">MOVE — THE HAND FOLLOWS · PRESS TO TOUCH · DRAG TO SCROLL</span>
+          <span className="hidden sm:inline">MOVE · PRESS · DRAG</span>
           <span className="tracking-[0.16em] sm:hidden">PRESS + DRAG</span>
           <span className="flex items-center gap-5">
             <span className="hidden md:inline">OPEN TO WORK</span>

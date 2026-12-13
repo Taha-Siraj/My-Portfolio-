@@ -160,3 +160,16 @@ body {
   --g-line: rgba(242, 242, 238, 0.16);
 }
 /* .gs-reveal initial states are set by GSAP at runtime */
+
+/* 2027 genz system */
+.font-display { font-family: 'Clash Display', 'Satoshi', system-ui, sans-serif; }
+.font-serif-it { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; }
+.grad-text {
+  background: linear-gradient(92deg, #7c3aed, #06b6d4 48%, #65a30d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.grad-bg { background: linear-gradient(92deg, #a3e635, #22d3ee 55%, #a78bfa); }
+.glass-site ::selection { background: #a3e635; color: #111; }
+@keyframes gs-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
