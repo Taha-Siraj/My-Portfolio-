@@ -60,7 +60,7 @@ const CSS = `
   33%{ border-radius:44% 56% 40% 60%/58% 42% 58% 42%; transform:rotate(4deg) scale(1.05); }
   66%{ border-radius:52% 48% 62% 38%/42% 58% 40% 60%; transform:rotate(-6deg) scale(.97); }
 }
-.adham .selbox{ border:1.5px dashed rgba(255,255,255,.45); cursor:grab; touch-action:none; }
+.adham .selbox{ border:1.5px dashed rgba(255,255,255,.45); cursor:grab; touch-action:pan-y; }
 .adham .selbox:active{ cursor:grabbing; }
 .adham .handle{ position:absolute; width:11px; height:11px; background:#fff; transform:translate(-50%,-50%); }
 .adham .floaty{ animation: floaty 6s ease-in-out infinite; }

@@ -44,7 +44,7 @@ body {
 }
 
 body {
-  overflow: hidden; /* app-like shell: home wheel owns the scroll */
+  overflow-x: clip;
 }
 
 .mono {
