@@ -1,6 +1,6 @@
 import React from 'react';
-import GlassSite from './components/glass/GlassSite';
+import AdhamSite from './components/adham/AdhamSite';
 
 export default function App() {
-  return <GlassSite />;
+  return <AdhamSite />;
 }
